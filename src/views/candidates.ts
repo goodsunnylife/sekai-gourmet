@@ -75,6 +75,7 @@ export async function renderCandidateList(root: HTMLElement): Promise<void> {
   root.innerHTML = `
     <header class="bar"><h1>候補の店</h1><a class="btn" href="#/candidate/new">＋ 候補</a></header>
     <p class="summary">${countries} か国・${all.length} 店舗（1か国につき${MAX_CANDIDATES_PER_COUNTRY}店舗まで）</p>
+    <p class="sub"><a href="#/settings">📥 おすすめの候補リストを取り込む</a></p>
     ${
       all.length === 0
         ? `<p class="empty">行ってみたいお店を、1か国につき${MAX_CANDIDATES_PER_COUNTRY}店舗まで登録できます。</p>`
