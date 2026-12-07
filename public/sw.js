@@ -13,8 +13,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return; // 検索APIや店の写真はキャッシュしない
 
-  // ページ本体は最新を優先（更新がすぐ反映されるように）、オフライン時はキャッシュ
-  if (req.mode === 'navigate') {
+  // ページ本体と候補リストは最新を優先（更新がすぐ反映されるように）、オフライン時はキャッシュ
+  if (req.mode === 'navigate' || url.pathname.includes('/lists/')) {
     e.respondWith(
       fetch(req)
         .then((res) => {
