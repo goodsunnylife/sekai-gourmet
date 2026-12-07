@@ -111,3 +111,4 @@ label.check input { width: 20px; height: 20px; }
 .credit { text-align: center; font-size: 0.75rem; margin: 24px 0 8px; }
 .credit a { color: var(--sub); }
 h2.group { color: var(--text); margin-top: 18px; }
+#countryQuery { margin-bottom: 6px; }

@@ -4,7 +4,7 @@ import { resizeImage } from '../image.ts';
 import type { Candidate, Photo, Visit } from '../types.ts';
 import { takePrefill } from '../prefill.ts';
 import { blobUrl, esc, stars, toast, today } from '../util.ts';
-import { readShopFields, shopFieldsHtml } from './shopFields.ts';
+import { readShopFields, setupCountryPicker, shopFieldsHtml } from './shopFields.ts';
 
 /** 訪問記録の一覧（新しい順） */
 export async function renderVisitList(root: HTMLElement): Promise<void> {
@@ -114,6 +114,7 @@ export async function renderVisitForm(root: HTMLElement, id?: string, fromCandid
     drawPhotos();
   });
 
+  setupCountryPicker(root.querySelector<HTMLFormElement>('#f')!);
   root.querySelector<HTMLFormElement>('#f')!.addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.target as HTMLFormElement;

@@ -1,4 +1,4 @@
-import { COUNTRIES } from '../countries.ts';
+import { COUNTRIES, normalizeForSearch } from '../countries.ts';
 import { getAll } from '../db.ts';
 import { fetchGenres, searchShops, type HpShop, type SearchParams } from '../hotpepper.ts';
 import { setPrefill } from '../prefill.ts';
@@ -14,10 +14,12 @@ let last: { params: SearchParams; shops: HpShop[]; available: number; useGeo: bo
 
 /** キーワードやジャンル名から料理の国を推測する（登録画面で修正できる） */
 function guessCountry(text: string): string {
-  const hit = COUNTRIES.filter((c) => text.includes(c.name)).sort((a, b) => b.name.length - a.name.length)[0];
-  if (hit) return hit.code;
-  if (text.includes('韓国')) return 'KR';
-  if (text.includes('中華') || text.includes('中国')) return 'CN';
+  const t = normalizeForSearch(text);
+  // 英字の名前は誤判定しやすいので、日本語の名前・別名だけで判定する（長い名前を優先）
+  const hit = COUNTRIES.flatMap((c) => c.search.filter((s) => s.length >= 2 && /[^a-z]/.test(s) && t.includes(s)).map((s) => ({ c, len: s.length })))
+    .sort((a, b) => b.len - a.len)[0];
+  if (hit) return hit.c.code;
+  if (text.includes('中華')) return 'CN';
   if (text.includes('イタリア')) return 'IT';
   if (text.includes('フレンチ') || text.includes('フランス')) return 'FR';
   return '';

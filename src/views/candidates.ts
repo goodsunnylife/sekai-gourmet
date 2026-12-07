@@ -3,7 +3,7 @@ import { get, getAll, newId, put, remove } from '../db.ts';
 import { countCandidatesIn, MAX_CANDIDATES_PER_COUNTRY, type Candidate } from '../types.ts';
 import { takePrefill } from '../prefill.ts';
 import { esc, toast } from '../util.ts';
-import { readShopFields, shopFieldsHtml } from './shopFields.ts';
+import { readShopFields, setupCountryPicker, shopFieldsHtml } from './shopFields.ts';
 
 export async function renderCandidateList(root: HTMLElement): Promise<void> {
   const list = (await getAll<Candidate>('candidates')).sort((a, b) => a.createdAt - b.createdAt);
@@ -62,6 +62,7 @@ export async function renderCandidateForm(root: HTMLElement, id?: string, usePre
       <label>メモ<textarea name="memo" rows="3" placeholder="例：ランチ営業あり、友人のおすすめ">${esc(base.memo)}</textarea></label>
       <button type="submit" class="btn wide">保存</button>
     </form>`;
+  setupCountryPicker(root.querySelector<HTMLFormElement>('#f')!);
   root.querySelector<HTMLFormElement>('#f')!.addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.target as HTMLFormElement;
