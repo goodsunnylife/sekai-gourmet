@@ -2,7 +2,7 @@ import { countryName, flag } from '../countries.ts';
 import { get, getAll, newId, put, remove } from '../db.ts';
 import { countCandidatesIn, MAX_CANDIDATES_PER_COUNTRY, type Candidate } from '../types.ts';
 import { takePrefill } from '../prefill.ts';
-import { esc, toast } from '../util.ts';
+import { esc, googleMapsUrl, toast } from '../util.ts';
 import { readShopFields, setupCountryPicker, shopFieldsHtml } from './shopFields.ts';
 
 export async function renderCandidateList(root: HTMLElement): Promise<void> {
@@ -29,6 +29,7 @@ export async function renderCandidateList(root: HTMLElement): Promise<void> {
               ${c.memo ? `<div class="sub">${esc(c.memo)}</div>` : ''}
               <div class="actions">
                 <a class="btn small" href="#/visit/new?from=${c.id}">訪問した</a>
+                <a class="btn small secondary" href="${esc(googleMapsUrl(c))}" target="_blank" rel="noopener">📍 地図</a>
                 <a class="btn small secondary" href="#/candidate/${c.id}/edit">編集</a>
                 <button class="btn small danger" data-del="${c.id}">削除</button>
               </div>

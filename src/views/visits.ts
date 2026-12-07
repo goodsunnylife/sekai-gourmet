@@ -3,7 +3,7 @@ import { get, getAll, newId, put, remove } from '../db.ts';
 import { resizeImage } from '../image.ts';
 import type { Candidate, Photo, Visit } from '../types.ts';
 import { takePrefill } from '../prefill.ts';
-import { blobUrl, esc, stars, toast, today } from '../util.ts';
+import { blobUrl, esc, googleMapsUrl, stars, toast, today } from '../util.ts';
 import { readShopFields, setupCountryPicker, shopFieldsHtml } from './shopFields.ts';
 
 /** 訪問記録の一覧（新しい順） */
@@ -47,7 +47,10 @@ export async function renderVisitDetail(root: HTMLElement, id: string): Promise<
     ${v.dishes ? `<h2>食べた料理</h2><p>${esc(v.dishes)}</p>` : ''}
     ${v.memo ? `<h2>感想</h2><p class="pre">${esc(v.memo)}</p>` : ''}
     ${v.address ? `<h2>住所</h2><p>${esc(v.address)}</p>` : ''}
-    ${v.url ? `<p><a href="${esc(v.url)}" target="_blank" rel="noopener">お店のページ</a></p>` : ''}
+    <p class="actions">
+      <a class="btn small secondary" href="${esc(googleMapsUrl(v))}" target="_blank" rel="noopener">📍 Googleマップ</a>
+      ${v.url ? `<a class="btn small secondary" href="${esc(v.url)}" target="_blank" rel="noopener">お店のページ</a>` : ''}
+    </p>
     <button class="danger" id="del">この記録を削除</button>`;
   root.querySelector('#del')!.addEventListener('click', async () => {
     if (!confirm(`「${v.shopName}」の記録を削除しますか？`)) return;

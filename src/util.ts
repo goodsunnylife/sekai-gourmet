@@ -31,3 +31,12 @@ export function blobUrl(b: Blob): string {
 export function revokeBlobUrls(): void {
   while (urls.length) URL.revokeObjectURL(urls.pop()!);
 }
+
+/**
+ * Googleマップで店を開くURL（iPhoneでGoogleマップアプリが入っていればアプリで開く）。
+ * 店名＋住所で検索するので、地図上の店のページ（口コミ・営業時間）が出やすい。
+ */
+export function googleMapsUrl(s: { shopName: string; address?: string; lat?: number; lng?: number }): string {
+  const query = [s.shopName, s.address].filter(Boolean).join(' ') || (s.lat !== undefined && s.lng !== undefined ? `${s.lat},${s.lng}` : '');
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
