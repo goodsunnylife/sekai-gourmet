@@ -1,10 +1,10 @@
 import { COUNTRIES } from '../countries.ts';
-import { getAll, getSetting } from '../db.ts';
+import { getAll } from '../db.ts';
 import { fetchGenres, searchShops, type HpShop, type SearchParams } from '../hotpepper.ts';
 import { setPrefill } from '../prefill.ts';
 import { type Candidate, type ShopInfo } from '../types.ts';
 import { esc, toast } from '../util.ts';
-import { HOTPEPPER_KEY } from './settings.ts';
+import { getHpConfig } from './settings.ts';
 
 /** 各国料理に関係するジャンル名（APIのジャンル一覧からこの名前を含むものを選択肢にする） */
 const GENRE_HINTS = ['アジア', 'エスニック', '各国', '韓国', '中華', 'イタリアン', 'フレンチ'];
@@ -44,11 +44,11 @@ function getPosition(): Promise<GeolocationPosition> {
 }
 
 export async function renderSearch(root: HTMLElement): Promise<void> {
-  const key = ((await getSetting<string>(HOTPEPPER_KEY)) ?? '').normalize('NFKC').replace(/\s+/g, '');
+  const key = await getHpConfig();
   if (!key) {
     root.innerHTML = `
       <header class="bar"><h1>店を検索</h1></header>
-      <p class="empty">ホットペッパーのAPIキーが未設定です。<br><a href="#/settings">設定画面</a>でキーを入力してください。</p>`;
+      <p class="empty">店の検索の設定（APIキーと中継URL）がまだです。<br><a href="#/settings">設定画面</a>で入力してください。</p>`;
     return;
   }
 

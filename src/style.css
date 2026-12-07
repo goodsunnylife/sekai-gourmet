@@ -65,8 +65,6 @@ input:not([type='radio']), select, textarea {
   display: block; width: 100%; margin-top: 4px; padding: 10px; font-size: 16px; /* 16px未満だとiPhoneで拡大される */
   border: 1px solid #e7e5e4; border-radius: 10px; background: #fff; color: var(--text); font-family: inherit;
 }
-#keyform { display: flex; gap: 8px; }
-#keyform input { margin: 0; }
 fieldset.stars { border: none; padding: 0; margin: 14px 0; color: var(--sub); font-size: 0.9rem; }
 fieldset.stars label { display: inline-flex; gap: 4px; margin: 4px 12px 0 0; color: var(--text); font-size: 1rem; }
 

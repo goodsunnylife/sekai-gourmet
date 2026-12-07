@@ -1,12 +1,26 @@
 import { exportBackup, importBackup, shareOrDownload } from '../backup.ts';
 import { getSetting, setSetting } from '../db.ts';
-import { verifyKey } from '../hotpepper.ts';
+import { verifyConfig, type HpConfig } from '../hotpepper.ts';
 import { esc, toast } from '../util.ts';
 
 export const HOTPEPPER_KEY = 'hotpepperApiKey';
+export const RELAY_URL = 'hotpepperRelayUrl';
+
+/** 貼り付け時に紛れ込みやすい空白・改行・全角文字を取り除く */
+export function clean(s: string): string {
+  return s.normalize('NFKC').replace(/\s+/g, '');
+}
+
+/** 検索に必要な設定（どちらか欠けていれば undefined） */
+export async function getHpConfig(): Promise<HpConfig | undefined> {
+  const key = clean((await getSetting<string>(HOTPEPPER_KEY)) ?? '');
+  const relay = clean((await getSetting<string>(RELAY_URL)) ?? '');
+  return key && relay ? { key, relay } : undefined;
+}
 
 export async function renderSettings(root: HTMLElement): Promise<void> {
   const key = (await getSetting<string>(HOTPEPPER_KEY)) ?? '';
+  const relay = (await getSetting<string>(RELAY_URL)) ?? '';
   const persisted = (await navigator.storage?.persisted?.()) ?? false;
   root.innerHTML = `
     <header class="bar"><h1>設定</h1></header>
@@ -18,13 +32,14 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
       <p class="sub">保存状態：${persisted ? '永続保存（自動削除されにくい状態）' : '通常（ホーム画面から開くと永続保存になりやすくなります）'}</p>
     </section>
     <section>
-      <h2>ホットペッパーAPIキー</h2>
-      <p class="sub">店の検索に使います。キーはこのiPhoneの中にだけ保存されます。</p>
+      <h2>店の検索（ホットペッパー）</h2>
+      <p class="sub">APIキーと中継URLは、このiPhoneの中にだけ保存されます。</p>
       <form id="keyform">
-        <input name="key" autocomplete="off" value="${esc(key)}" placeholder="APIキーを貼り付け">
-        <button class="btn" type="submit">保存</button>
+        <label>APIキー<input name="key" autocomplete="off" value="${esc(key)}" placeholder="APIキーを貼り付け"></label>
+        <label>中継URL<input name="relay" type="url" autocomplete="off" value="${esc(relay)}" placeholder="https://〜.workers.dev"></label>
+        <button class="btn wide" type="submit">保存</button>
       </form>
-      <button class="btn wide secondary" id="verify">キーを確認</button>
+      <button class="btn wide secondary" id="verify">検索できるか確認</button>
       <p class="sub" id="verifyResult"></p>
     </section>`;
 
@@ -42,26 +57,27 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
       toast(`復元できませんでした：${(err as Error).message}`);
     }
   });
-  root.querySelector<HTMLFormElement>('#keyform')!.addEventListener('submit', async (e) => {
+  const form = root.querySelector<HTMLFormElement>('#keyform')!;
+  const readForm = (): HpConfig => {
+    const f = new FormData(form);
+    return { key: clean(String(f.get('key') ?? '')), relay: clean(String(f.get('relay') ?? '')) };
+  };
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    await setSetting(HOTPEPPER_KEY, cleanKey(String(new FormData(e.target as HTMLFormElement).get('key') ?? '')));
+    const cfg = readForm();
+    await setSetting(HOTPEPPER_KEY, cfg.key);
+    await setSetting(RELAY_URL, cfg.relay);
     toast('保存しました');
   });
   root.querySelector('#verify')!.addEventListener('click', async () => {
     const out = root.querySelector<HTMLParagraphElement>('#verifyResult')!;
-    const k = cleanKey(root.querySelector<HTMLInputElement>('#keyform input')!.value);
-    if (!k) {
-      out.textContent = 'キーが入力されていません';
+    const cfg = readForm();
+    if (!cfg.key || !cfg.relay) {
+      out.textContent = 'APIキーと中継URLの両方を入力してください';
       return;
     }
     out.textContent = '確認中…';
-    out.textContent = (await verifyKey(k))
-      ? '✅ このキーで検索できます（まだなら「保存」を押してください）'
-      : '❌ このキーは使えないようです。メールで届いたキーを、前後の空白を含めずにそのまま貼り付けてください';
+    const err = await verifyConfig(cfg);
+    out.textContent = err ? `❌ ${err}` : '✅ 検索できます（まだなら「保存」を押してください）';
   });
-}
-
-/** 貼り付け時に紛れ込みやすい空白・改行・全角文字を取り除く */
-function cleanKey(s: string): string {
-  return s.normalize('NFKC').replace(/\s+/g, '');
 }
