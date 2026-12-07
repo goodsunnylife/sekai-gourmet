@@ -1,6 +1,6 @@
 import { countryName, flag } from '../countries.ts';
 import { get, getAll, newId, put, remove } from '../db.ts';
-import { candidateCountries, MAX_CANDIDATE_COUNTRIES, type Candidate } from '../types.ts';
+import { countCandidatesIn, MAX_CANDIDATES_PER_COUNTRY, type Candidate } from '../types.ts';
 import { takePrefill } from '../prefill.ts';
 import { esc, toast } from '../util.ts';
 import { readShopFields, shopFieldsHtml } from './shopFields.ts';
@@ -10,15 +10,14 @@ export async function renderCandidateList(root: HTMLElement): Promise<void> {
   // 国ごとにまとめる（最初に登録した順）
   const groups = new Map<string, Candidate[]>();
   for (const c of list) groups.set(c.country, [...(groups.get(c.country) ?? []), c]);
-  const full = groups.size >= MAX_CANDIDATE_COUNTRIES;
   root.innerHTML = `
     <header class="bar"><h1>候補の店</h1><a class="btn" href="#/candidate/new">＋ 候補</a></header>
-    <p class="summary">${groups.size} / ${MAX_CANDIDATE_COUNTRIES} か国・${list.length} 店舗${full ? '（国はいっぱいです。登録済みの国の店は追加できます）' : ''}</p>
-    ${list.length === 0 ? `<p class="empty">行ってみたいお店を${MAX_CANDIDATE_COUNTRIES}か国まで登録できます。1か国に何店舗でも登録できます。</p>` : ''}
+    <p class="summary">${groups.size} か国・${list.length} 店舗（1か国につき${MAX_CANDIDATES_PER_COUNTRY}店舗まで）</p>
+    ${list.length === 0 ? `<p class="empty">行ってみたいお店を、1か国につき${MAX_CANDIDATES_PER_COUNTRY}店舗まで登録できます。</p>` : ''}
     ${[...groups.entries()]
       .map(
         ([code, cs]) => `
-      <h2 class="group">${flag(code)} ${esc(countryName(code))} <span class="sub">${cs.length}店舗</span></h2>
+      <h2 class="group">${flag(code)} ${esc(countryName(code))} <span class="sub">${cs.length} / ${MAX_CANDIDATES_PER_COUNTRY} 店舗</span></h2>
       <ul class="cards">
         ${cs
           .map(
@@ -72,9 +71,8 @@ export async function renderCandidateForm(root: HTMLElement, id?: string, usePre
       memo: String(new FormData(form).get('memo') ?? '').trim(),
       createdAt: existing?.createdAt ?? Date.now(),
     };
-    const countries = candidateCountries(await getAll<Candidate>('candidates'), c.id);
-    if (!countries.has(c.country) && countries.size >= MAX_CANDIDATE_COUNTRIES) {
-      toast(`候補は${MAX_CANDIDATE_COUNTRIES}か国までです。別の国の候補を外すか、登録済みの国を選んでください`);
+    if (countCandidatesIn(await getAll<Candidate>('candidates'), c.country, c.id) >= MAX_CANDIDATES_PER_COUNTRY) {
+      toast(`この国の候補はすでに${MAX_CANDIDATES_PER_COUNTRY}店舗あります。候補画面で入れ替えてください`);
       return;
     }
     await put('candidates', c);
