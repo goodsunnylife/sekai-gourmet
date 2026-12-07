@@ -1,6 +1,8 @@
 /**
  * ホットペッパーグルメサーチAPI。
  * APIはブラウザからの直接呼び出し（CORS）に対応していないため、JSONP形式で呼ぶ。
+ * 注意：APIキーが正しくない等のエラー時は format=jsonp でもXMLが返るため、
+ * ブラウザが読み込みを止め、コールバックが呼ばれない。その場合はキーの誤りとして扱う。
  * https://webservice.recruit.co.jp/doc/hotpepper/reference.html
  */
 const BASE = 'https://webservice.recruit.co.jp/hotpepper';
@@ -30,7 +32,9 @@ interface HpResponse<T> {
 }
 
 let seq = 0;
-function jsonp<T>(url: string, timeoutMs = 15_000): Promise<T> {
+const NO_RESPONSE_MSG = 'ホットペッパーから結果を受け取れませんでした。設定画面の「キーを確認」で、APIキーが正しいか確かめてください';
+
+function jsonp<T>(url: string, timeoutMs = 10_000): Promise<T> {
   return new Promise((resolve, reject) => {
     const cb = `__hp_cb_${Date.now()}_${seq++}`;
     const script = document.createElement('script');
@@ -42,16 +46,20 @@ function jsonp<T>(url: string, timeoutMs = 15_000): Promise<T> {
     };
     const timer = setTimeout(() => {
       cleanup();
-      reject(new Error('通信がタイムアウトしました'));
+      reject(new Error(navigator.onLine ? NO_RESPONSE_MSG : 'インターネットにつながっていません'));
     }, timeoutMs);
     w[cb] = (data: T) => {
       cleanup();
       resolve(data);
     };
-    script.onerror = () => {
+    // 読み込めた（onload）のにコールバックが呼ばれない／ブラウザに止められた（onerror）＝エラー応答（XML）
+    const fail = () => {
+      if (!(cb in w)) return; // すでに結果を受け取っている
       cleanup();
-      reject(new Error('ホットペッパーに接続できませんでした'));
+      reject(new Error(navigator.onLine ? NO_RESPONSE_MSG : 'インターネットにつながっていません'));
     };
+    script.onerror = fail;
+    script.onload = () => setTimeout(fail, 300);
     script.src = `${url}&format=jsonp&callback=${cb}`;
     document.head.append(script);
   });
@@ -93,4 +101,14 @@ export async function fetchGenres(key: string): Promise<HpGenre[]> {
   const r = check(await jsonp<HpResponse<{ genre?: HpGenre[] }>>(`${BASE}/genre/v1/?key=${encodeURIComponent(key)}`));
   genreCache = r.genre ?? [];
   return genreCache;
+}
+
+/** APIキーが使えるか確かめる（ジャンル一覧を1回取得してみる） */
+export async function verifyKey(key: string): Promise<boolean> {
+  try {
+    genreCache = null;
+    return (await fetchGenres(key)).length > 0;
+  } catch {
+    return false;
+  }
 }

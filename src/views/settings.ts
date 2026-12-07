@@ -1,5 +1,6 @@
 import { exportBackup, importBackup, shareOrDownload } from '../backup.ts';
 import { getSetting, setSetting } from '../db.ts';
+import { verifyKey } from '../hotpepper.ts';
 import { esc, toast } from '../util.ts';
 
 export const HOTPEPPER_KEY = 'hotpepperApiKey';
@@ -23,6 +24,8 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
         <input name="key" autocomplete="off" value="${esc(key)}" placeholder="APIキーを貼り付け">
         <button class="btn" type="submit">保存</button>
       </form>
+      <button class="btn wide secondary" id="verify">キーを確認</button>
+      <p class="sub" id="verifyResult"></p>
     </section>`;
 
   root.querySelector('#export')!.addEventListener('click', async () => {
@@ -41,7 +44,24 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
   });
   root.querySelector<HTMLFormElement>('#keyform')!.addEventListener('submit', async (e) => {
     e.preventDefault();
-    await setSetting(HOTPEPPER_KEY, String(new FormData(e.target as HTMLFormElement).get('key') ?? '').trim());
+    await setSetting(HOTPEPPER_KEY, cleanKey(String(new FormData(e.target as HTMLFormElement).get('key') ?? '')));
     toast('保存しました');
   });
+  root.querySelector('#verify')!.addEventListener('click', async () => {
+    const out = root.querySelector<HTMLParagraphElement>('#verifyResult')!;
+    const k = cleanKey(root.querySelector<HTMLInputElement>('#keyform input')!.value);
+    if (!k) {
+      out.textContent = 'キーが入力されていません';
+      return;
+    }
+    out.textContent = '確認中…';
+    out.textContent = (await verifyKey(k))
+      ? '✅ このキーで検索できます（まだなら「保存」を押してください）'
+      : '❌ このキーは使えないようです。メールで届いたキーを、前後の空白を含めずにそのまま貼り付けてください';
+  });
+}
+
+/** 貼り付け時に紛れ込みやすい空白・改行・全角文字を取り除く */
+function cleanKey(s: string): string {
+  return s.normalize('NFKC').replace(/\s+/g, '');
 }

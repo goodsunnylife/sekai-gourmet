@@ -44,7 +44,7 @@ function getPosition(): Promise<GeolocationPosition> {
 }
 
 export async function renderSearch(root: HTMLElement): Promise<void> {
-  const key = (await getSetting<string>(HOTPEPPER_KEY)) ?? '';
+  const key = ((await getSetting<string>(HOTPEPPER_KEY)) ?? '').normalize('NFKC').replace(/\s+/g, '');
   if (!key) {
     root.innerHTML = `
       <header class="bar"><h1>店を検索</h1></header>
