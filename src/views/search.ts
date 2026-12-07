@@ -1,3 +1,4 @@
+import { distanceKm, formatDistance } from '../area.ts';
 import { COUNTRIES, normalizeForSearch } from '../countries.ts';
 import { getAll } from '../db.ts';
 import { fetchGenres, searchShops, type HpShop, type SearchParams } from '../hotpepper.ts';
@@ -10,7 +11,15 @@ import { getHpConfig } from './settings.ts';
 const GENRE_HINTS = ['アジア', 'エスニック', '各国', '韓国', '中華', 'イタリアン', 'フレンチ'];
 
 /** 前回の検索条件と結果（画面を行き来しても残す） */
-let last: { params: SearchParams; shops: HpShop[]; available: number; useGeo: boolean } | null = null;
+let last: { params: SearchParams; shops: HpShop[]; available: number; range: number } | null = null;
+
+/** ホットペッパーの検索範囲コード */
+const RANGES = [
+  { code: 2, label: '現在地から500m以内' },
+  { code: 3, label: '現在地から1km以内' },
+  { code: 4, label: '現在地から2km以内' },
+  { code: 5, label: '現在地から3km以内' },
+];
 
 /** キーワードやジャンル名から料理の国を推測する（登録画面で修正できる） */
 function guessCountry(text: string): string {
@@ -59,7 +68,9 @@ export async function renderSearch(root: HTMLElement): Promise<void> {
     <form id="sf">
       <label>キーワード<input name="keyword" type="search" placeholder="例：ペルー 渋谷、ジョージア料理" value="${esc(last?.params.keyword)}"></label>
       <label>ジャンル<select name="genre"><option value="">指定なし</option></select></label>
-      <label class="check"><input type="checkbox" name="geo" ${last?.useGeo ? 'checked' : ''}> 現在地から3km以内</label>
+      <label>場所<select name="range"><option value="0">指定なし（キーワードの地名で探す）</option>${RANGES.map(
+        (r) => `<option value="${r.code}" ${r.code === last?.range ? 'selected' : ''}>${r.label}</option>`,
+      ).join('')}</select></label>
       <button class="btn wide" type="submit">検索</button>
     </form>
     <p class="summary" id="count"></p>
@@ -85,6 +96,8 @@ export async function renderSearch(root: HTMLElement): Promise<void> {
 
   const draw = () => {
     if (!last) return;
+    const { lat, lng } = last.params;
+    const here = lat !== undefined && lng !== undefined ? { lat, lng } : null;
     count.textContent = `${last.available} 件見つかりました${last.available > last.shops.length ? `（${last.shops.length} 件表示）` : ''}`;
     results.innerHTML = last.shops
       .map(
@@ -94,6 +107,7 @@ export async function renderSearch(root: HTMLElement): Promise<void> {
         <div class="grow">
           <div class="title">${esc(s.name)}</div>
           <div class="sub">${esc(s.genre?.name)}${s.genre?.catch ? `・${esc(s.genre.catch)}` : ''}</div>
+          ${here ? `<div class="dist">📍 約${formatDistance(distanceKm(here, { lat: Number(s.lat), lng: Number(s.lng) }))}</div>` : ''}
           <div class="sub">${esc(s.access)}</div>
           ${s.budget?.average ? `<div class="sub">予算：${esc(s.budget.average)}</div>` : ''}
           <div class="actions">
@@ -110,7 +124,8 @@ export async function renderSearch(root: HTMLElement): Promise<void> {
 
   const run = async (append: boolean) => {
     const f = new FormData(form);
-    const useGeo = f.get('geo') === 'on';
+    const range = append && last ? last.range : Number(f.get('range') ?? 0);
+    const useGeo = range > 0;
     const params: SearchParams = append && last ? { ...last.params, start: last.shops.length + 1 } : {
       keyword: String(f.get('keyword') ?? '').trim() || undefined,
       genre: String(f.get('genre') ?? '') || undefined,
@@ -125,10 +140,10 @@ export async function renderSearch(root: HTMLElement): Promise<void> {
         const pos = await getPosition();
         params.lat = pos.coords.latitude;
         params.lng = pos.coords.longitude;
-        params.range = 5;
+        params.range = range;
       }
       const r = await searchShops(key, params);
-      last = { params, useGeo, available: r.available, shops: append && last ? [...last.shops, ...r.shops] : r.shops };
+      last = { params, range, available: r.available, shops: append && last ? [...last.shops, ...r.shops] : r.shops };
       draw();
     } catch (e) {
       count.textContent = '';
