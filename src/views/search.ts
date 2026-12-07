@@ -34,6 +34,24 @@ function guessCountry(text: string): string {
   return '';
 }
 
+/**
+ * 0件だったときに試す言い換え。ホットペッパーのAPIは単語のAND検索で、
+ * 店名の記号（&・'など）や全角/半角の違い、「by」のような短い単語で一致しないことがある。
+ */
+export function keywordVariants(keyword: string): string[] {
+  const words = keyword.normalize('NFKC').split(/\s+/).filter(Boolean);
+  const toFull = (w: string) => w.replace(/[!-~]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0));
+  const hasSymbol = (w: string) => /[^\p{L}\p{N}]/u.test(w);
+  const variants = [
+    words.join(' '), // 全角→半角に揃える
+    words.map(toFull).join(' '), // 半角→全角
+    words.filter((w) => !hasSymbol(w)).join(' '), // 記号を含む単語を外す
+    words.filter((w) => !hasSymbol(w) && !/^[a-z]{1,2}$/i.test(w)).join(' '), // さらに短い英単語（by, deなど）も外す
+    words.map((w) => w.replace(/[^\p{L}\p{N}]/gu, ' ')).join(' ').replace(/\s+/g, ' ').trim(), // 記号を空白に
+  ];
+  return [...new Set(variants)].filter((v) => v && v !== keyword);
+}
+
 function toShopInfo(s: HpShop, keyword: string): Partial<ShopInfo> {
   return {
     shopName: s.name,
@@ -142,9 +160,23 @@ export async function renderSearch(root: HTMLElement): Promise<void> {
         params.lng = pos.coords.longitude;
         params.range = range;
       }
-      const r = await searchShops(key, params);
+      let r = await searchShops(key, params);
+      let note = '';
+      // 0件のときは、ホットペッパー側の表記ゆれ（記号・全角）を考えて言い換えて探し直す
+      if (!append && r.available === 0 && params.keyword) {
+        for (const alt of keywordVariants(params.keyword)) {
+          const r2 = await searchShops(key, { ...params, keyword: alt });
+          if (r2.available > 0) {
+            r = r2;
+            note = `「${params.keyword}」では見つからなかったため、「${alt}」で探しました`;
+            params.keyword = alt;
+            break;
+          }
+        }
+      }
       last = { params, range, available: r.available, shops: append && last ? [...last.shops, ...r.shops] : r.shops };
       draw();
+      if (note) count.textContent = `${count.textContent}（${note}）`;
     } catch (e) {
       count.textContent = '';
       const msg = (e as GeolocationPositionError).code ? '現在地を取得できませんでした（位置情報の許可を確認してください）' : (e as Error).message;
