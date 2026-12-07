@@ -29,11 +29,16 @@ export interface Visit extends ShopInfo {
   createdAt: number;
 }
 
-/** 候補店（最大5件） */
+/** 候補店（登録できる国は最大5か国。1か国に何店舗でも登録できる） */
 export interface Candidate extends ShopInfo {
   id: string;
   memo: string;
   createdAt: number;
 }
 
-export const MAX_CANDIDATES = 5;
+export const MAX_CANDIDATE_COUNTRIES = 5;
+
+/** 候補に含まれる国の一覧（exceptId の候補は除いて数える＝編集中の自分自身） */
+export function candidateCountries(list: Candidate[], exceptId?: string): Set<string> {
+  return new Set(list.filter((c) => c.id !== exceptId).map((c) => c.country));
+}

@@ -2,7 +2,7 @@ import { COUNTRIES } from '../countries.ts';
 import { getAll, getSetting } from '../db.ts';
 import { fetchGenres, searchShops, type HpShop, type SearchParams } from '../hotpepper.ts';
 import { setPrefill } from '../prefill.ts';
-import { MAX_CANDIDATES, type Candidate, type ShopInfo } from '../types.ts';
+import { type Candidate, type ShopInfo } from '../types.ts';
 import { esc, toast } from '../util.ts';
 import { HOTPEPPER_KEY } from './settings.ts';
 
@@ -150,7 +150,6 @@ export async function renderSearch(root: HTMLElement): Promise<void> {
     if (el.dataset.cand !== undefined) {
       const cands = await getAll<Candidate>('candidates');
       if (cands.some((c) => c.sourceId === shop.sourceId)) return toast('すでに候補に入っています');
-      if (cands.length >= MAX_CANDIDATES) return toast(`候補は${MAX_CANDIDATES}件までです。候補画面で入れ替えてください`);
       setPrefill(shop);
       location.hash = '#/candidate/new?prefill=1';
     } else {
